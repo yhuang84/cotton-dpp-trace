@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Trace a cotton defect back to its source, with and without digital product passports.">
+<title>Cotton Chain Trace</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cotton Chain Trace</h1>
+    <p class="lede">A few bad bales enter the chain from U.S. cotton to U.S. and Central American fabric plants. Claims arrive, and an investigator works back to the source twice from the same claims: once without records, once with digital product passports. Compare how much good cotton goes on hold and how many suppliers are audited.</p>
+  </header>
+
+  <div class="panel controls" role="group" aria-label="Simulation controls">
+    <div class="ctl"><label for="sDef">Defect</label>
+      <select id="sDef"><option value="cotton">Cotton: plastic in bales</option><option value="yarn">Yarn: off-count yarn</option></select></div>
+    <div class="ctl"><span class="lab">Passport record</span>
+      <div class="seg"><button type="button" id="dTier" aria-pressed="true">One step back</button><button type="button" id="dFull" aria-pressed="false">Full chain</button></div></div>
+    <div class="ctl"><label for="nCov">Coverage <output id="oCov"></output></label><input id="nCov" type="range" min="0" max="100" step="5"></div>
+    <div class="ctl"><label for="nKd">Decide after (claims) <output id="oKd"></output></label><input id="nKd" type="range" min="1" max="10" step="1"></div>
+    <div class="ctl"><label for="nRate">Detection rate <output id="oRate"></output></label><input id="nRate" type="range" min="0.05" max="1" step="0.05"></div>
+    <div class="ctl"><label for="nLot">Bad lot (bales) <output id="oLot"></output></label><input id="nLot" type="range" min="1" max="80" step="1"></div>
+    <div class="ctl"><label for="nNet">Network <output id="oNet"></output></label><input id="nNet" type="range" min="1" max="40" step="1"></div>
+    <div class="ctl"><label for="nSp">Speed <output id="oSp"></output></label><input id="nSp" type="range" min="0.25" max="4" step="0.25"></div>
+    <div class="ctl"><span class="lab">View</span>
+      <div class="seg"><button type="button" id="vTier" aria-pressed="true">Tiers</button><button type="button" id="vMap" aria-pressed="false">Map</button></div></div>
+    <div class="btns">
+      <button class="btn" id="bExp" type="button">Save incident</button>
+      <button class="btn" id="bImp" type="button">Load incident</button>
+      <input type="file" id="fImp" accept=".json,application/json" hidden>
+      <button class="btn" id="bReset" type="button">Clear</button>
+      <button class="btn" id="bFF" type="button">Skip ahead</button>
+      <button class="btn primary" id="bGo" type="button">Release bad lot</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="panel netbox">
+      <canvas id="cv" role="img" aria-label="Supply network with the rolls of the bad lot and the belief in each suspect"></canvas>
+      <div class="tip" id="tip" hidden></div>
+      <div class="zoom" id="zoomBox" hidden><button type="button" id="zIn" aria-label="Zoom in">+</button><button type="button" id="zOut" aria-label="Zoom out">−</button><button type="button" id="zFit">Fit</button></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--node)"></i>Cotton state</span>
+        <span><i class="sw dia" style="background:var(--node)"></i>Mill area</span>
+        <span><i class="sw sq" style="background:var(--node)"></i>Fabric plant</span>
+        <span><i class="sw" style="border:2px solid var(--ink)"></i>True source</span>
+        <span><i class="sw" style="background:var(--dpp,var(--tier))"></i>Roll with passport</span>
+        <span><i class="sw" style="background:var(--defect)"></i>Roll without passport</span>
+        <span><i class="sw bar" style="background:var(--dpp,var(--tier));opacity:.7"></i>Route shown by passports</span>
+        <span><i class="sw bar" style="background:var(--defect)"></i>Claims at plant</span>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+
+    <aside class="side">
+      <div class="panel">
+        <h2>Same claims, two investigations</h2>
+        <div class="cmp">
+          <span></span><span class="h no">No passport</span><span class="h dp" id="hDp"></span>
+          <span class="m">Rolls with a passport<small id="mLot"></small></span><span class="v sm no">0</span><span class="v sm dp" id="tDp"></span>
+          <hr>
+          <span class="m">Belief in the true source</span><span class="v sm no" id="pNo"></span><span class="v sm dp" id="pDp"></span>
+          <span class="m" id="mSet"></span><span class="v sm no" id="aNo"></span><span class="v sm dp" id="aDp"></span>
+          <span class="m" id="mOut"></span><span class="v sm no" id="xNo"></span><span class="v sm dp" id="xDp"></span>
+          <hr>
+          <span class="m">Good cotton on hold<small>bales, one week</small></span><span class="v no" id="wNo"></span><span class="v dp" id="wDp"></span>
+          <span class="m">Audits until found<small>rank of the true source</small></span><span class="v no" id="rNo"></span><span class="v dp" id="rDp"></span>
+        </div>
+        <div class="save"><span class="sub">Hold avoided</span><span class="big" id="sav"></span><span class="sub" id="savSub"></span></div>
+        <div class="stats"><span>Claims <b id="sObs"></b></span><span>With passport <b id="sTr"></b></span><span>Source <b id="sSrc"></b></span><span aria-live="polite">Status <b id="sState"></b></span></div>
+      </div>
+      <div class="panel"><h2 id="eSet"></h2><svg class="chart" id="setChart" viewBox="0 0 330 196" role="img" aria-label="Number of suspects as claims arrive"></svg></div>
+      <div class="panel"><h2>Top suspects</h2><div class="shead"><span id="hFirm"></span><span class="no">No passport</span><span class="dp">Passport</span></div><div class="sus" id="sus"></div></div>
+    </aside>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h2>What a record adds</h2>
+      <ul>
+        <li><b>No passport.</b> Only the fabric plant that flagged the roll is known.</li>
+        <li><b>One step back.</b> The passport names the spinning mill.</li>
+        <li><b>Full chain.</b> The passport names the mill and the bale, and so the cotton state. The tool assumes that mills keep bales apart.</li>
+        <li><b>Coverage</b> is the share of rolls that carry a passport.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>How belief is updated</h2>
+      <p>Belief starts in proportion to volume, and each claim multiplies it by the chance that a suspect's cotton reaches that plant along the recorded route. Rolls of one bale travel together, so a repeat claim counts less: a bale already seen on a passport counts once, and a repeat claim without a passport is down-weighted.</p>
+      <p>The smallest group of suspects whose belief adds up to 95% goes on hold for one week. Auditors visit suspects in order of belief.</p>
+    </section>
+    <section>
+      <h2>Limits</h2>
+      <ul>
+        <li>Points are areas, not firms. The links are simulated around public data, and each of the 40 networks is one draw.</li>
+        <li>One incident can go either way. The paper averages 1,000 of them.</li>
+        <li>Records are assumed complete and truthful.</li>
+        <li>Detection rate, lot size and the decision point are assumptions, which is why they can be changed here.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="sources">
+    <h2>Data</h2>
+    <ul>
+      <li>Cotton states: 2024 upland production, USDA NASS. Mill use: 1.70 million bales a year, USDA ERS.</li>
+      <li>Mill areas and U.S. fabric plants: establishments by county, BLS QCEW 2024. Central American plants: main textile free zones, with country shares from UN Comtrade and U.S. Census exports of cotton yarn, 2024.</li>
+      <li>T-shirts per bale: 1,217, National Cotton Council. Eight fabric rolls per bale is an assumption.</li>
+      <li>Coastlines and borders: Natural Earth, public domain.</li>
+      <li>The tracing model extends Horn and Friedrich (2019), <a href="https://doi.org/10.1098/rsif.2018.0624">Locating the source of large-scale outbreaks of foodborne disease</a>.</li>
+    </ul>
+  </div>
+</div>
+<script src="data/networks.js"></script>
+<script src="data/basemap.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
